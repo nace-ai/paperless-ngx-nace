@@ -1,0 +1,46 @@
+[project]
+name = "paperless-ngx-nace"
+dynamic = ["version"]
+description = "Paperless-ngx parser plugin that reads scanned documents with Nace Document Intelligence (NDI)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nace AI", email = "hello@nace.ai" }]
+requires-python = ">=3.11"
+keywords = ["paperless-ngx", "paperless", "ocr", "parser", "nace", "ndi"]
+dependencies = ["nace-sdk>=0.12.0,<1.0.0"]
+
+[project.entry-points."paperless_ngx.parsers"]
+nace = "paperless_ngx_nace.parser:NaceParser"
+
+[project.urls]
+Homepage = "https://console.nace.ai/docs"
+Repository = "https://github.com/nace-ai/paperless-ngx-nace"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/paperless_ngx_nace/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/paperless_ngx_nace"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.14"]
+
+[tool.pytest.ini_options]
+markers = ["live: calls the real Nace API (needs NACE_API_KEY_LIVE)"]
+addopts = "--strict-markers -m 'not live'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "RUF", "SIM"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]

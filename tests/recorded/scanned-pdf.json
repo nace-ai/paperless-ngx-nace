@@ -1,0 +1,101 @@
+{
+ "job_id": "9ec12ea4-70b2-42bf-b75a-cc09c67ef05b",
+ "replayed": false,
+ "kind": "parse",
+ "status": "succeeded",
+ "name": "Parse 9ec12ea4",
+ "project_id": null,
+ "workspace_id": "56d353d1-5611-49e3-b11f-a448b2b8a185",
+ "idempotency_key": "e595499b-dd83-452e-a5ff-78651ccea281",
+ "force": null,
+ "source": {
+  "type": "workspace_file",
+  "workspace_id": "56d353d1-5611-49e3-b11f-a448b2b8a185",
+  "file_id": "01a27bec-622b-79a1-b10b-6a575b398ec1"
+ },
+ "query": null,
+ "query_scope": null,
+ "effort": null,
+ "surface": null,
+ "progress": null,
+ "result": {
+  "result_type": "parse",
+  "file_name": "3bf50f14c37944bb8d54dfcc79de95fd.pdf",
+  "lane": "pdf",
+  "document": {
+   "page_count": 2,
+   "markdown": null,
+   "content_url": null,
+   "text": "Harbor Lane Plumbing\n\nInvoice 2026-1187\n\nDate: 3 November 2026\n\nBill to: R. Okafor, 12 Elm Street\n\nReplace kitchen mixer tap EUR 145.00\n\nLabour, 2 hours EUR 120.00\n\nTotal due EUR 265.00\n\nPlease pay within 30 days.\n\nPage 2: Terms\n\nPayment by bank transfer to IBAN DE44 5001 0517 5407 3249 31.\n\nLate payments carry a fee of EUR 15.00.\n\nQuestions: billing@harborlane.example",
+   "blocks": null,
+   "chunks": [],
+   "ocr": null,
+   "spreadsheet": null
+  },
+  "ocr_applied": true,
+  "units": 2,
+  "converted_pdf_url": null,
+  "transcript_url": null,
+  "transcript": null,
+  "disclosures": []
+ },
+ "result_state": "available",
+ "result_error": null,
+ "error": null,
+ "units": 2,
+ "credits": 2,
+ "usage_final": true,
+ "credit_schedule_version": 6,
+ "usage_finalized_at": "2026-12-15T22:57:03.801064Z",
+ "cost": {
+  "lines": [
+   {
+    "unit": "page",
+    "quantity": 2,
+    "execution": "fresh",
+    "operation": "parse",
+    "amount_usd": "0.007",
+    "reuse_reason": null,
+    "unit_price_usd": "0.0035"
+   }
+  ],
+  "currency": "USD",
+  "total_usd": "0.007",
+  "pricing_version": "retail-2026-11-16-v3"
+ },
+ "usage": {
+  "lines": [
+   {
+    "part": "parse",
+    "quantity": 2,
+    "unit": "page",
+    "credits_per_unit": 1,
+    "multiplier": 1,
+    "credits": 2,
+    "waiver": null
+   }
+  ]
+ },
+ "created_at": "2026-12-15T22:56:59.727863Z",
+ "started_at": "2026-12-15T22:57:00.232951Z",
+ "finished_at": "2026-12-15T22:57:03.810517Z",
+ "payload_expires_at": null,
+ "deleted_at": null,
+ "timing": {
+  "received_at": "2026-12-15T22:56:59.245Z",
+  "observed_at": "2026-12-15T22:57:04.316Z",
+  "completed_at": "2026-12-15T22:57:04.050Z",
+  "elapsed_ms": 4805,
+  "total_ms": 4805,
+  "first_response_ms": 3924,
+  "breakdown": {
+   "preparation_ms": 482,
+   "queue_ms": 505,
+   "ndi_processing_ms": 3578,
+   "result_preparation_ms": 240,
+   "delivery_wait_ms": 0,
+   "document_finalization_ms": 514
+  }
+ },
+ "_note": "Recorded 2026-12-15 from tests/data/scanned.pdf, parse_mode low, output text without page markers."
+}
