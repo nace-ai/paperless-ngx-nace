@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import tempfile
 import uuid
 from pathlib import Path
@@ -26,12 +27,20 @@ def parse_text(
     api_key: str,
     parse_mode: str,
     pdf_to: Path | None = None,
+    spreadsheet: bool = False,
     client: NaceClient | None = None,
 ) -> str:
     """Return the document's text. Raises `nace_sdk.NaceError` when NDI can't read it.
 
     With `pdf_to`, also save the PDF NDI converted an office file to (Word, PowerPoint).
+    A `spreadsheet` is read as Markdown: NDI's text output stops at 50,000 cells, without
+    saying so, and Markdown keeps every row.
     """
+    output = (
+        {"formats": ["markdown"], "table_format": "markdown", "include_page_markers": False}
+        if spreadsheet
+        else {"formats": ["text"], "include_page_markers": False}
+    )
     # A random name: the type comes from the extension, and the original name stays local.
     name = f"{uuid.uuid4().hex}{extension}"
     with client or NaceClient(api_key=api_key, client_info=CLIENT_NAME) as nace:
@@ -41,7 +50,7 @@ def parse_text(
             job = nace.documents.parse(
                 uploaded.as_source(),
                 parse_mode=parse_mode,
-                output={"formats": ["text"], "include_page_markers": False},
+                output=output,
                 wait_seconds=CREATE_WAIT_SECONDS,
             )
             job_id = job.job_id
@@ -55,15 +64,42 @@ def parse_text(
                 if not converted:
                     raise NaceError(f"NDI job {job_id} returned no converted PDF.")
                 nace.jobs.download(job_id, converted, pdf_to)
+            if spreadsheet:
+                # Over 1 MiB each sheet holds a preview and links its full Markdown.
+                sheets = (document.get("spreadsheet") or {}).get("sheets") or []
+                links = [sheet["content_url"] for sheet in sheets if sheet.get("content_url")]
+                if links:
+                    return table_text("\n\n".join(_download(nace, job_id, u) for u in links))
+                return table_text(document.get("markdown") or "")
             if document.get("content_url"):
                 # Over 1 MiB the text is a preview; the link holds the full Markdown.
-                with tempfile.TemporaryDirectory() as folder:
-                    target = Path(folder) / "content.md"
-                    nace.jobs.download(job_id, document["content_url"], target)
-                    return target.read_text(encoding="utf-8")
+                return _download(nace, job_id, document["content_url"])
             return document.get("text") or ""
         finally:
             _delete(nace, job_id, uploaded)
+
+
+def table_text(markdown: str) -> str:
+    """Markdown tables as tab-separated rows, and headings as plain lines."""
+    lines = []
+    for line in markdown.splitlines():
+        row = line.strip()
+        if row.startswith("|") and row.endswith("|") and len(row) > 1:
+            if re.fullmatch(r"\|(\s*:?-+:?\s*\|)+", row):
+                continue
+            cells = re.split(r"(?<!\\)\|", row[1:-1])
+            line = "\t".join(cell.strip().replace("\\|", "|") for cell in cells)
+        else:
+            line = re.sub(r"^#{1,6}\s+", "", line)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _download(nace: NaceClient, job_id: str, url: str) -> str:
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "content.md"
+        nace.jobs.download(job_id, url, target)
+        return target.read_text(encoding="utf-8")
 
 
 def _delete(nace: NaceClient, job_id: str | None, uploaded: UploadedFile) -> None:

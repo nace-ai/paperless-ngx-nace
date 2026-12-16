@@ -35,7 +35,10 @@ def key() -> str:
 )
 def test_reads_each_format(key: str, tmp_path: Path, name: str, mode: str, converted: bool) -> None:
     pdf = tmp_path / "converted.pdf" if converted else None
-    text = parse_text(DATA / name, Path(name).suffix, api_key=key, parse_mode=mode, pdf_to=pdf)
+    suffix = Path(name).suffix
+    text = parse_text(
+        DATA / name, suffix, api_key=key, parse_mode=mode, pdf_to=pdf, spreadsheet=suffix == ".xlsx"
+    )
     assert "2026-1187" in text
     assert "265" in text
     if pdf:
