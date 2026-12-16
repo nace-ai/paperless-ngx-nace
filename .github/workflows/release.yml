@@ -1,0 +1,42 @@
+name: release
+
+# Publishes to PyPI on a v* tag, through PyPI trusted publishing (no token stored here).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build
+      - name: The tag matches the package version
+        run: test -f "dist/paperless_ngx_nace-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+      - run: uvx twine check --strict dist/*
+      - name: Install the wheel in a clean venv and import both parsers
+        run: |
+          uv venv /tmp/smoke --python 3.14
+          uv pip install --python /tmp/smoke dist/*.whl
+          /tmp/smoke/bin/python -c "from importlib.metadata import entry_points; names = {e.name for e in entry_points(group='paperless_ngx.parsers')}; assert names == {'nace', 'nace_office'}, names; [e.load() for e in entry_points(group='paperless_ngx.parsers')]"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi-release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
