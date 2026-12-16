@@ -1,0 +1,274 @@
+<!doctype html>
+<!--
+  The README hero: the Nace header and paperless-ngx-nace at work, animated. record_hero.py renders it to
+  docs/assets/paperless-ngx-nace-hero-{dark,light}.gif. Open it in a browser to watch it loop (?theme=light for the
+  light one, &t=<seconds> for one still frame).
+
+  Files arrive in Paperless's consume step. For each, Paperless asks every parser for a score and the highest wins:
+  the Nace parsers score 20 and Tesseract 10, and Tika is off, as it is by default. The file goes to NDI, which reads
+  it and sends back its text and, for Office files, a preview PDF; then the job and the file are deleted from Nace. A
+  PDF that already has its own text is not sent. At the end, a search in Paperless finds every document.
+
+  The file names and the text each one shows are from a real run on Paperless-ngx 3.6.1 with the files in
+  tests/data/ (and Paperless's own simple-digital.pdf). The scores are the plugin's. The hero carries no prices or
+  timings.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #12120f; --grid: rgba(255, 255, 255, 0.035); --text: #eeede6; --muted: #a09f97; --faint: #4a4944;
+    --accent: #2fe0b0; --accent-bg: rgba(47, 224, 176, 0.08); --card: #191915; --line: #2d2d28; --edge: #34342e;
+    --chip: #1c1c18; --paper: #24241f; --ink: #4d4c45; --logo: url(../nace-logo-white.svg);
+  }
+  .light {
+    --bg: #faf9f5; --grid: rgba(0, 0, 0, 0.045); --text: #151512; --muted: #5a5952; --faint: #c9c7be;
+    --accent: #0c9c78; --accent-bg: rgba(12, 156, 120, 0.07); --card: #ffffff; --line: #e0ded5; --edge: #d3d1c7;
+    --chip: #f3f2ec; --paper: #f6f5f0; --ink: #cfcdc3; --logo: url(../nace-logo-black.svg);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 760px; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--text); position: relative;
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 60px 60px; background-position: -1px -1px;
+    font-family: -apple-system, "Helvetica Neue", sans-serif;
+  }
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+  .abs { position: absolute; }
+
+  .brand { left: 56px; top: 40px; display: flex; align-items: center; gap: 12px; font-size: 15px; letter-spacing: 0.18em; color: var(--muted); }
+  .cube { width: 32px; height: 34px; background: var(--logo) center / contain no-repeat; }
+  h1 { left: 52px; top: 86px; font-family: ui-serif, "New York", Georgia, serif; font-weight: 400; font-size: 62px; line-height: 1; letter-spacing: -0.02em; }
+  .tag { left: 56px; top: 168px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { left: 700px; top: 88px; width: 444px; font-size: 16px; line-height: 1.45; color: var(--muted); }
+  .chips { left: 700px; top: 192px; display: flex; gap: 8px; }
+  .chip { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); background: var(--chip); border-radius: 4px; white-space: nowrap; }
+
+  .label { font-size: 11px; letter-spacing: 0.14em; color: var(--muted); }
+  .panel { border: 1px solid var(--line); background: var(--card); border-radius: 8px; }
+
+  .tile { position: absolute; left: 56px; width: 254px; height: 38px; border: 1px solid var(--edge); background: var(--card);
+          border-radius: 6px; display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 13px; }
+  .tile .ext, .tok, .pext { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; border-radius: 3px; padding: 2px 5px;
+          background: var(--chip); border: 1px solid var(--line); color: var(--muted); }
+  .tile .ok { margin-left: auto; color: var(--accent); font-size: 13px; }
+  .tile.active { border-color: var(--accent); background: var(--accent-bg); }
+  .tile.active .ext { color: var(--accent); border-color: var(--accent); }
+  .tile.done { color: var(--muted); }
+
+  .row { position: absolute; left: 384px; width: 342px; height: 60px; border: 1px solid var(--edge); border-radius: 6px;
+         background: var(--card); padding: 9px 12px; }
+  .row .n { font-size: 15px; font-weight: 600; }
+  .row .d { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
+  .row .s { position: absolute; right: 12px; top: 10px; font-size: 15px; color: var(--muted); }
+  .row .bar { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 2px; background: var(--line); border-radius: 1px; }
+  .row .fill { height: 100%; width: 0; background: var(--muted); border-radius: 1px; }
+  .row.cand { border-color: var(--muted); }
+  .row.win { border-color: var(--accent); background: var(--accent-bg); }
+  .row.win .s, .row.win .n { color: var(--accent); }
+  .row.win .fill { background: var(--accent); }
+  .row.lose { border-style: dashed; color: var(--muted); }
+  .row.off { border-style: dashed; color: var(--faint); }
+  .row.off .d, .row.off .s { color: var(--faint); }
+
+  .page { position: absolute; left: 812px; top: 296px; width: 104px; height: 136px; border: 1px solid var(--edge);
+          background: var(--paper); border-radius: 3px; overflow: hidden; }
+  .page i { position: absolute; left: 12px; height: 5px; background: var(--ink); border-radius: 2px; }
+  .page.scan { transform: rotate(-1.6deg); }
+  .pext { position: absolute; right: 6px; bottom: 6px; }
+  .beam { position: absolute; left: -4px; right: -4px; height: 3px; background: var(--accent);
+          box-shadow: 0 0 14px 4px var(--accent-bg), 0 0 6px 1px var(--accent); }
+  .out { position: absolute; left: 934px; top: 300px; width: 196px; font-size: 12px; line-height: 1.75; white-space: pre; overflow: hidden; }
+  .out .cur { display: inline-block; width: 7px; height: 13px; background: var(--accent); vertical-align: -2px; }
+  .gets { position: absolute; left: 812px; top: 452px; display: flex; gap: 6px; }
+  .gets .chip { font-size: 12px; padding: 4px 8px; border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+  .gone { position: absolute; left: 812px; top: 492px; font-size: 12px; color: var(--muted); }
+  .skip { position: absolute; left: 812px; top: 452px; width: 318px; font-size: 13px; line-height: 1.5; color: var(--muted);
+          border: 1px dashed var(--edge); border-radius: 6px; padding: 8px 10px; }
+  .file { position: absolute; left: 812px; top: 440px; font-size: 11px; color: var(--muted); }
+  .host { position: absolute; left: 812px; top: 552px; font-size: 12px; color: var(--muted); }
+
+  .tok { position: absolute; z-index: 5; color: var(--accent); border-color: var(--accent); background: var(--bg);
+         font-size: 11px; padding: 3px 6px; }
+
+  .tray { left: 56px; top: 624px; width: 1088px; height: 100px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-bg); }
+  .tray .head { position: absolute; left: 16px; top: 11px; font-size: 13px; font-weight: 600; }
+  .search { position: absolute; right: 16px; top: 7px; height: 24px; width: 300px; border: 1px solid var(--line); background: var(--card);
+            border-radius: 5px; font-size: 12px; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+  .search .q { white-space: pre; }
+  .search .hits { margin-left: auto; color: var(--muted); }
+  .caret { display: inline-block; width: 2px; height: 14px; background: var(--accent); vertical-align: -3px; margin-left: 1px; }
+  .doc { position: absolute; top: 668px; width: 146px; height: 44px; border: 1px solid var(--edge); background: var(--card); border-radius: 6px;
+         padding: 5px 9px 0 9px; transform-origin: 0 50%; }
+  .doc .f { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doc .r { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 2px; }
+  .doc.hit { border-color: var(--accent); }
+  .doc.hit .f { color: var(--accent); }
+  .doc.miss { border-style: dashed; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div class="abs brand mono"><div class="cube"></div>NACE.AI</div>
+  <h1 class="abs">paperless-ngx-nace</h1>
+  <div class="abs tag">Paperless-ngx reads your scans and Office files with NDI.</div>
+  <div class="abs sub">A parser plugin for Paperless-ngx. Scans, images, Word, PowerPoint, Excel, HTML and email go to Nace Document Intelligence and come back as searchable text, with a preview.</div>
+  <div class="abs chips mono"><span class="chip">.pdf .png .jpg .tif</span><span class="chip">.docx .doc .pptx</span><span class="chip">.xlsx .html .eml</span></div>
+
+  <div class="abs label mono" style="left:56px;top:248px">INTO PAPERLESS</div>
+  <div class="abs label mono" style="left:384px;top:248px">PAPERLESS PICKS A PARSER</div>
+  <div class="abs label mono" style="left:796px;top:248px">NACE NDI</div>
+  <div class="abs panel" style="left:796px;top:276px;width:348px;height:308px"></div>
+  <svg class="abs" width="1200" height="760" style="left:0;top:0">
+    <path d="M320 430 H372" stroke="var(--edge)" stroke-width="1.5" fill="none"/><path d="M366 425 L373 430 L366 435" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+    <path d="M736 430 H788" stroke="var(--edge)" stroke-width="1.5" fill="none"/><path d="M782 425 L789 430 L782 435" stroke="var(--edge)" stroke-width="1.5" fill="none"/>
+  </svg>
+  <div id="tiles"></div>
+  <div id="rows"></div>
+
+  <div class="page" id="page"><div class="beam" id="beam"></div><span class="pext mono" id="pext"></span></div>
+  <div class="out mono" id="out"></div>
+  <div class="gets mono" id="gets"></div>
+  <div class="gone mono" id="gone">✓ job and file deleted from Nace</div>
+  <div class="skip" id="skip">Not sent. This PDF already has its own text, so Paperless keeps it, and nothing is billed.</div>
+  <div class="host mono">console.nace.ai · /v1/documents/parse</div>
+
+  <div class="abs tray"><div class="head">In Paperless</div>
+    <div class="search mono"><span style="color:var(--muted)">search</span><span class="q" id="q"></span><span class="hits" id="hits"></span></div></div>
+  <div id="docs"></div>
+  <div class="tok mono" id="tok"></div>
+<script>
+const QUERY = "2026-1187";
+// A file: name, kind (scan, digital, office), the parser that wins (0 Nace NDI, 1 Nace NDI Office), what NDI returns,
+// and the text it read (from a real run; trimmed to three lines).
+const FILES = [
+  ["scanned.pdf", "scan", 0, ["text"], "Harbor Lane Plumbing\nInvoice 2026-1187\nTotal due EUR 265.00", "text"],
+  ["simple-digital.pdf", "digital", 0, [], "", "own text · not sent"],
+  ["invoice.docx", "office", 1, ["text", "preview PDF from NDI"], "Harbor Lane Plumbing\nInvoice 2026-1187.\nItem EUR  Mixer tap 145.00", "text + preview"],
+  ["invoice.pptx", "office", 1, ["text", "preview PDF from NDI", "high mode"], "Harbor Lane Plumbing\n* Invoice 2026-1187\n* Total due EUR 265.00", "text + preview"],
+  ["invoice.xlsx", "office", 1, ["text", "preview PDF of the text"], "Invoice 2026-1187\nItem  EUR\nMixer tap  145", "text + preview"],
+  ["invoice.html", "office", 1, ["text", "preview PDF of the text"], "Invoice\nHarbor Lane Plumbing\nInvoice 2026-1187.", "text + preview"],
+  ["invoice.eml", "office", 1, ["text", "preview PDF of the text"], "Invoice 2026-1187\nFrom: Harbor Lane Plumbing\nSubject: Invoice 2026-1187", "text + preview"],
+].map(([name, kind, parser, gets, text, result]) => ({ name, kind, parser, gets, text, result, ext: name.split(".").pop().toUpperCase() }));
+// Rows: name, detail, score. Scans and PDFs are scored by the Nace parser (20) and Tesseract (10); Office files by the
+// Nace Office parser (20), with Tika off.
+const ROWS = [
+  ["Nace NDI", "scanned PDFs and images", 20],
+  ["Nace NDI Office", "Word, PowerPoint, Excel, HTML, email", 20],
+  ["Tesseract", "built in", 10],
+  ["Tika", "Paperless's Office reader, off by default", null],
+];
+const INTRO = 1.0, D = 1.8, FILES_END = INTRO + FILES.length * D, END = FILES_END + 3.6, POSTER = 1.2;
+const TILE_Y = (i) => 276 + i * 44, ROW_Y = (j) => 276 + j * 76, DOC_X = (k) => 72 + k * 152;
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+if (new URLSearchParams(location.search).get("theme") === "light") document.body.classList.add("light");
+const $ = (id) => document.getElementById(id);
+
+const tiles = FILES.map((f, i) => {
+  const el = document.createElement("div");
+  el.className = "tile mono"; el.style.top = TILE_Y(i) + "px";
+  el.innerHTML = `<span class="ext">${f.ext}</span><span>${f.name}</span><span class="ok"></span>`;
+  $("tiles").appendChild(el); return el;
+});
+const rows = ROWS.map(([n, d, s], j) => {
+  const el = document.createElement("div");
+  el.className = "row"; el.style.top = ROW_Y(j) + "px";
+  el.innerHTML = `<div class="n">${n}</div><div class="d">${d}</div><div class="s mono">${s ?? "off"}</div><div class="bar"><div class="fill"></div></div>`;
+  $("rows").appendChild(el); return { el, fill: el.querySelector(".fill"), score: s };
+});
+const docs = FILES.map((f, k) => {
+  const el = document.createElement("div");
+  el.className = "doc mono"; el.style.left = DOC_X(k) + "px";
+  el.innerHTML = `<div class="f">${f.name}</div><div class="r">${f.result}</div>`;
+  $("docs").appendChild(el); return el;
+});
+// The page in the NDI panel: grey lines for text.
+const page = $("page");
+[[14, 70], [30, 58], [44, 76], [58, 64], [72, 72], [86, 50], [100, 68], [114, 40]].forEach(([y, w]) => {
+  const i = document.createElement("i"); i.style.top = y + "px"; i.style.width = w + "px"; page.appendChild(i);
+});
+
+function candidates(f) { return f.parser === 0 ? [0, 2] : [1]; }
+
+function render(t) {
+  const files = t >= INTRO && t < FILES_END;
+  const cur = files ? Math.floor((t - INTRO) / D) : t >= FILES_END ? FILES.length : -1;
+  const local = files ? t - INTRO - cur * D : 0;
+  const f = FILES[cur];
+
+  // Files arrive, one after another, then each lights up in its turn and gets a tick once it is in Paperless.
+  tiles.forEach((el, i) => {
+    el.style.opacity = t < INTRO ? ease(seg(t, 0.1 + i * 0.1, 0.4 + i * 0.1)) : 1;
+    el.classList.toggle("active", i === cur);
+    el.classList.toggle("done", i < cur);
+    el.querySelector(".ok").textContent = i < cur ? "✓" : "";
+  });
+
+  // The parsers: candidates fill their score bar, the highest wins, the rest are passed over.
+  const cands = f ? candidates(f) : [];
+  const decided = local >= 0.62;
+  rows.forEach((r, j) => {
+    const isCand = cands.includes(j);
+    r.el.className = "row" + (r.score === null ? " off" : isCand ? (decided ? (j === f.parser ? " win" : " lose") : " cand") : "");
+    r.fill.style.width = isCand ? 100 * (r.score / 20) * ease(seg(local, 0.25, 0.6)) + "%" : "0%";
+  });
+
+  // The file travels from its tile to the parser that wins, then to NDI, or, if it has its own text, straight down.
+  const tok = $("tok");
+  if (f && local < (f.kind === "digital" ? 1.15 : 0.84)) {
+    const sx = 312, sy = TILE_Y(cur) + 10, rx = 326, ry = ROW_Y(f.parser) + 20, nx = 836, ny = 352;
+    let x, y;
+    if (local < 0.25) { const p = ease(seg(local, 0.04, 0.25)); x = lerp(sx, rx, p); y = lerp(sy, ry, p); }
+    else if (local < 0.62) { x = rx; y = ry; }
+    else if (f.kind === "digital") { const p = ease(seg(local, 0.62, 1.15)); x = lerp(rx, DOC_X(cur) + 10, p); y = lerp(ry, 678, p); }
+    else { const p = ease(seg(local, 0.62, 0.84)); x = lerp(738, nx, p); y = lerp(ry, ny, p); }
+    tok.style.display = "block"; tok.style.left = x + "px"; tok.style.top = y + "px"; tok.textContent = f.ext;
+  } else tok.style.display = "none";
+
+  // NDI reads the file: a beam passes down the page and the text comes out; then what it sent back, and the clean-up.
+  // After the last file the panel keeps the last read.
+  const shown = files ? f : FILES[FILES.length - 1];
+  const at = files ? local : D;
+  const reading = shown && shown.kind !== "digital" && at >= 0.84;
+  page.classList.toggle("scan", !!shown && shown.kind === "scan");
+  page.style.opacity = shown && shown.kind === "digital" ? 0.35 : t < INTRO ? 0.35 : 1;
+  $("pext").textContent = shown && t >= INTRO ? "." + shown.ext.toLowerCase() : "";
+  const beam = $("beam");
+  const sweep = seg(at, 0.84, 1.3);
+  beam.style.display = reading && sweep > 0 && sweep < 1 ? "block" : "none";
+  beam.style.top = lerp(-3, 136, sweep) + "px";
+  const text = reading ? shown.text : "";
+  const n = Math.round(text.length * seg(at, 0.95, 1.4));
+  $("out").innerHTML = text.slice(0, n).replace(/&/g, "&amp;").replace(/</g, "&lt;") + (reading && n < text.length ? '<span class="cur"></span>' : "");
+  const gets = $("gets");
+  const want = reading && at >= 1.42 ? shown.gets : [];
+  if (gets.dataset.k !== want.join("|")) { gets.innerHTML = want.map((g) => `<span class="chip">${g}</span>`).join(""); gets.dataset.k = want.join("|"); }
+  $("gone").style.opacity = reading ? seg(at, 1.52, 1.66) : 0;
+  $("skip").style.opacity = shown && shown.kind === "digital" && t >= INTRO ? seg(at, 0.62, 0.8) : 0;
+
+  // Each finished file lands in Paperless. At the end a search for the invoice number finds every one that has it.
+  const typed = Math.round(QUERY.length * seg(t, FILES_END + 0.3, FILES_END + 1.2));
+  const searched = t >= FILES_END + 1.35;
+  docs.forEach((el, k) => {
+    const lands = INTRO + k * D + (FILES[k].kind === "digital" ? 1.15 : 1.6);
+    const p = t < INTRO ? 0 : ease(seg(t, lands, lands + 0.18));
+    el.style.opacity = p; el.style.transform = `scale(${0.6 + 0.4 * p})`;
+    const has = FILES[k].text.includes(QUERY);
+    el.classList.toggle("hit", searched && has);
+    el.classList.toggle("miss", searched && !has);
+  });
+  $("q").innerHTML = QUERY.slice(0, typed) + (t >= FILES_END && !searched ? '<span class="caret"></span>' : "");
+  $("hits").textContent = searched ? `${FILES.filter((x) => x.text.includes(QUERY)).length} documents` : "";
+}
+window.render = render; window.END = END; window.POSTER = POSTER;
+const still = new URLSearchParams(location.search).get("t");
+if (still !== null) render(parseFloat(still));
+else { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % END); requestAnimationFrame(loop); })(); }
+</script>
+</body>
+</html>

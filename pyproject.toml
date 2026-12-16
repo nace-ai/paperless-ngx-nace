@@ -25,6 +25,10 @@ build-backend = "hatchling.build"
 [tool.hatch.version]
 path = "src/paperless_ngx_nace/__init__.py"
 
+[tool.hatch.build.targets.sdist]
+# The hero GIFs are for the README on GitHub, not the package.
+exclude = ["/docs"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/paperless_ngx_nace"]
 
