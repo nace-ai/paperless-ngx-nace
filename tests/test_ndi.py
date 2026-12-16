@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from nace_sdk import NaceError, NaceJobFailedError
 
-from paperless_ngx_nace.ndi import parse_text
+from paperless_ngx_nace.ndi import parse_text, table_text
 from tests.fakes import FILE_ID, NACE_KEY, FakeNdi, recorded, with_status
 
 SCAN = Path(__file__).parent / "data" / "scanned.pdf"
@@ -106,3 +106,47 @@ def test_no_converted_pdf_is_an_error_and_still_cleans_up(tmp_path: Path) -> Non
             client=ndi.client(),
         )
     assert ndi.routes()[-2:] == ["job_delete", "file_delete"]
+
+
+def test_tables_become_tab_separated_rows() -> None:
+    markdown = (
+        "## Q1 Sales\n\n| Region | EUR |\n|---|:---:|\n| North \\| East | 120 |\n| West | 98 |"
+    )
+    assert table_text(markdown) == "Q1 Sales\n\nRegion\tEUR\nNorth | East\t120\nWest\t98"
+
+
+def spreadsheet_job(ndi: FakeNdi, sheets: list[dict], markdown: str) -> None:
+    job = with_status(ndi.job, "succeeded")
+    job["result"]["lane"] = "spreadsheet"
+    job["result"]["document"].update(text=None, markdown=markdown, spreadsheet={"sheets": sheets})
+    ndi.job = job
+
+
+def test_a_spreadsheet_is_read_as_markdown_tables(tmp_path: Path) -> None:
+    ndi = FakeNdi()
+    spreadsheet_job(
+        ndi,
+        [{"sheet_name": "Invoice", "content_url": None}],
+        "## Invoice\n\n| Item | EUR |\n|---|---|\n| Labour | 120 |",
+    )
+    text = parse_text(
+        SCAN, ".xlsx", api_key=NACE_KEY, parse_mode="low", spreadsheet=True, client=ndi.client()
+    )
+    assert text == "Invoice\n\nItem\tEUR\nLabour\t120"
+    assert ndi.body("parse")["output"] == {
+        "formats": ["markdown"],
+        "table_format": "markdown",
+        "include_page_markers": False,
+    }
+
+
+def test_a_large_spreadsheet_reads_each_sheet_link(tmp_path: Path) -> None:
+    ndi = FakeNdi(files={"spreadsheet-content": "| a | b |\n|---|---|\n| 1 | 2 |"})
+    base = f"https://ndi.test/v1/documents/jobs/{ndi.job['job_id']}/spreadsheet-content"
+    sheets = [{"sheet_name": n, "content_url": f"{base}/{n}"} for n in ("one", "two")]
+    spreadsheet_job(ndi, sheets, "| preview |")
+    text = parse_text(
+        SCAN, ".xlsx", api_key=NACE_KEY, parse_mode="low", spreadsheet=True, client=ndi.client()
+    )
+    assert text == "a\tb\n1\t2\n\na\tb\n1\t2"
+    assert ndi.routes().count("job_file") == 2

@@ -69,7 +69,8 @@ restart all its services.
 | `PAPERLESS_REMOTE_OCR_MODE` | `always` | Paperless's own setting. `workflow_only` sends a document to NDI only when a workflow asks for remote OCR; everything else uses Tesseract. |
 | `PAPERLESS_OCR_MODE` | `auto` | Paperless's own setting, for PDFs and images. `force` and `redo` send PDFs that have text to NDI too; `off` sends none of them. |
 
-Parsing is billed per page. Prices are on https://console.nace.ai.
+Parsing is billed per page. A spreadsheet counts each 500 non-empty cells of a sheet as a
+page. Prices are on https://console.nace.ai.
 
 ## Limits
 

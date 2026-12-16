@@ -80,7 +80,12 @@ def _read(document_path: Path, extension: str, mode: str, pdf_to: Path | None = 
         raise ParseError(f"PAPERLESS_NACE_PARSE_MODE must be one of {PARSE_MODES}, not {mode!r}")
     try:
         return parse_text(
-            Path(document_path), extension, api_key=api_key(), parse_mode=mode, pdf_to=pdf_to
+            Path(document_path),
+            extension,
+            api_key=api_key(),
+            parse_mode=mode,
+            pdf_to=pdf_to,
+            spreadsheet=extension == ".xlsx",
         )
     except NaceError as e:
         raise ParseError(f"Nace NDI could not read the document: {e}") from e
