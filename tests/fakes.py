@@ -22,6 +22,7 @@ NACE_KEY = "nace_sk_FAKE_FOR_TEST"
 WS_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
 FILE_ID = "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f"
 UPLOAD_URL = "https://upload.ndi.test/uploads"
+SIGNED_URL = "https://storage.ndi.test/converted.pdf?sig=x"
 
 
 def recorded(name: str) -> dict[str, Any]:
@@ -39,8 +40,8 @@ def with_status(job: dict[str, Any], status: str, **changes: Any) -> dict[str, A
 @dataclass
 class FakeNdi:
     job: dict[str, Any] = field(default_factory=lambda: recorded("scanned-pdf"))
-    content: str = ""
-    """The body of a job file (`document.content_url`)."""
+    files: dict[str, str | bytes] = field(default_factory=dict)
+    """Job file bodies by kind: `document-content` (text), `converted-pdf` (bytes, signed link)."""
     replies: dict[str, list[Reply]] = field(default_factory=dict)
     requests: list[httpx.Request] = field(default_factory=list)
 
@@ -68,10 +69,13 @@ class FakeNdi:
         self.requests.append(request)
         route = self._route(request)
         queued = self.replies.get(route)
-        status, payload = queued.pop(0) if queued else self._default(route)
+        status, payload = queued.pop(0) if queued else self._default(route, request)
         headers = {"x-request-id": "req_test"}
         if payload is None:
             return httpx.Response(status, headers=headers)
+        if isinstance(payload, bytes):
+            headers["content-type"] = "application/pdf"
+            return httpx.Response(status, content=payload, headers=headers)
         if isinstance(payload, str):
             headers["content-type"] = "text/markdown; charset=utf-8"
             return httpx.Response(status, text=payload, headers=headers)
@@ -80,6 +84,8 @@ class FakeNdi:
     @staticmethod
     def _route(request: httpx.Request) -> str:
         method, parts = request.method, [p for p in request.url.path.split("/") if p]
+        if request.url.host == "storage.ndi.test":
+            return "storage"
         if parts == ["uploads"]:
             return "upload"
         if parts == ["v1", "documents", "upload-grants"]:
@@ -94,7 +100,7 @@ class FakeNdi:
             return "file_delete"
         return "unknown"
 
-    def _default(self, route: str) -> Reply:
+    def _default(self, route: str, request: httpx.Request) -> Reply:
         if route == "grant":
             return 200, {
                 "workspace_id": WS_ID,
@@ -121,5 +127,11 @@ class FakeNdi:
                 "status": "deleted",
             }
         if route == "job_file":
-            return 200, self.content
+            kind = request.url.path.split("/")[5]
+            if kind == "converted-pdf":
+                # A stored file: the job route answers with a signed link (`redirect=false`).
+                return 200, {"url": SIGNED_URL, "expires_at": 4102444800}
+            return 200, self.files.get(kind, "")
+        if route == "storage":
+            return 200, self.files["converted-pdf"]
         return 404, {"error": {"type": "not_found", "message": f"no fake route {route}"}}

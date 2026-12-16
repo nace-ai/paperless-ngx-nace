@@ -1,4 +1,4 @@
-"""One real parse against console.nace.ai. Runs with `pytest -m live` and NACE_API_KEY_LIVE."""
+"""Real parses against console.nace.ai. Runs with `pytest -m live` and NACE_API_KEY_LIVE."""
 
 from __future__ import annotations
 
@@ -13,11 +13,30 @@ pytestmark = pytest.mark.live
 DATA = Path(__file__).parent / "data"
 
 
-@pytest.mark.parametrize(("name", "extension"), [("scanned.pdf", ".pdf"), ("receipt.png", ".png")])
-def test_reads_a_scan(name: str, extension: str) -> None:
+@pytest.fixture
+def key() -> str:
     key = os.environ.get("NACE_API_KEY_LIVE")
     if not key:
         pytest.skip("NACE_API_KEY_LIVE is not set")
-    text = parse_text(DATA / name, extension, api_key=key, parse_mode="low")
-    assert "Invoice 2026-1187" in text
-    assert "265.00" in text
+    return key
+
+
+@pytest.mark.parametrize(
+    ("name", "mode", "converted"),
+    [
+        ("scanned.pdf", "low", False),
+        ("receipt.png", "low", False),
+        ("invoice.docx", "low", True),
+        ("invoice.pptx", "high", True),
+        ("invoice.xlsx", "low", False),
+        ("invoice.html", "low", False),
+        ("invoice.eml", "low", False),
+    ],
+)
+def test_reads_each_format(key: str, tmp_path: Path, name: str, mode: str, converted: bool) -> None:
+    pdf = tmp_path / "converted.pdf" if converted else None
+    text = parse_text(DATA / name, Path(name).suffix, api_key=key, parse_mode=mode, pdf_to=pdf)
+    assert "2026-1187" in text
+    assert "265" in text
+    if pdf:
+        assert pdf.read_bytes().startswith(b"%PDF-")

@@ -7,7 +7,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from nace_sdk import NaceJobFailedError
+from nace_sdk import NaceError, NaceJobFailedError
 
 from paperless_ngx_nace.ndi import parse_text
 from tests.fakes import FILE_ID, NACE_KEY, FakeNdi, recorded, with_status
@@ -60,7 +60,7 @@ def test_a_failed_job_raises_and_is_still_cleaned_up() -> None:
 
 
 def test_a_cut_off_result_reads_the_full_content_link() -> None:
-    ndi = FakeNdi(content="# full text\n\nall of it")
+    ndi = FakeNdi(files={"document-content": "# full text\n\nall of it"})
     job = with_status(ndi.job, "succeeded")
     job["result"]["document"]["content_url"] = (
         f"https://ndi.test/v1/documents/jobs/{job['job_id']}/document-content/abc"
@@ -75,3 +75,34 @@ def test_a_failed_job_delete_still_deletes_the_file() -> None:
     ndi.queue("job_delete", (500, {"error": {"type": "api_error", "message": "boom"}}))
     assert run(ndi)
     assert ndi.routes()[-1] == "file_delete"
+
+
+def test_saves_the_converted_pdf_of_an_office_file(tmp_path: Path) -> None:
+    ndi = FakeNdi(files={"converted-pdf": b"%PDF-1.7 converted"})
+    job = with_status(ndi.job, "succeeded")
+    job["result"]["converted_pdf_url"] = (
+        f"https://ndi.test/v1/documents/jobs/{job['job_id']}/converted-pdf/ref"
+    )
+    ndi.job = job
+    target = tmp_path / "archive.pdf"
+    parse_text(
+        SCAN, ".docx", api_key=NACE_KEY, parse_mode="low", pdf_to=target, client=ndi.client()
+    )
+    assert target.read_bytes() == b"%PDF-1.7 converted"
+    signed = [r for r in ndi.requests if r.url.host == "storage.ndi.test"]
+    assert signed and "authorization" not in signed[0].headers
+    assert ndi.routes()[-2:] == ["job_delete", "file_delete"]
+
+
+def test_no_converted_pdf_is_an_error_and_still_cleans_up(tmp_path: Path) -> None:
+    ndi = FakeNdi()
+    with pytest.raises(NaceError, match="no converted PDF"):
+        parse_text(
+            SCAN,
+            ".docx",
+            api_key=NACE_KEY,
+            parse_mode="low",
+            pdf_to=tmp_path / "a.pdf",
+            client=ndi.client(),
+        )
+    assert ndi.routes()[-2:] == ["job_delete", "file_delete"]

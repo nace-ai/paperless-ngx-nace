@@ -1,0 +1,26 @@
+From: Harbor Lane Plumbing <billing@harborlane.example>
+To: R. Okafor <r.okafor@example.com>
+Subject: Invoice 2026-1187
+Date: Tue, 03 Nov 2026 09:12:00 +0100
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============5392478180037897638=="
+
+--===============5392478180037897638==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Hello,
+
+Invoice 2026-1187 is attached in this message. Total due EUR 265.00.
+
+Harbor Lane Plumbing
+
+--===============5392478180037897638==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<p>Hello,</p><p>Invoice 2026-1187. Total due <b>EUR 265.00</b>.</p>
+
+--===============5392478180037897638==--

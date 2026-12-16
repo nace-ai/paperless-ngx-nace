@@ -7,7 +7,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-from nace_sdk import NaceClient, NaceJobFailedError, UploadedFile
+from nace_sdk import NaceClient, NaceError, NaceJobFailedError, UploadedFile
 
 from paperless_ngx_nace import __version__
 
@@ -25,9 +25,13 @@ def parse_text(
     *,
     api_key: str,
     parse_mode: str,
+    pdf_to: Path | None = None,
     client: NaceClient | None = None,
 ) -> str:
-    """Return the document's text. Raises `nace_sdk.NaceError` when NDI can't read it."""
+    """Return the document's text. Raises `nace_sdk.NaceError` when NDI can't read it.
+
+    With `pdf_to`, also save the PDF NDI converted an office file to (Word, PowerPoint).
+    """
     # A random name: the type comes from the extension, and the original name stays local.
     name = f"{uuid.uuid4().hex}{extension}"
     with client or NaceClient(api_key=api_key, client_info=CLIENT_NAME) as nace:
@@ -46,6 +50,11 @@ def parse_text(
             if job.status != "succeeded":
                 raise NaceJobFailedError(job)
             document = job.result["document"]
+            if pdf_to is not None:
+                converted = job.result.get("converted_pdf_url")
+                if not converted:
+                    raise NaceError(f"NDI job {job_id} returned no converted PDF.")
+                nace.jobs.download(job_id, converted, pdf_to)
             if document.get("content_url"):
                 # Over 1 MiB the text is a preview; the link holds the full Markdown.
                 with tempfile.TemporaryDirectory() as folder:
