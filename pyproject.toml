@@ -1,13 +1,13 @@
 [project]
 name = "paperless-ngx-nace"
 dynamic = ["version"]
-description = "Paperless-ngx parser plugin that reads scans, Office files, HTML and email with Nace Document Intelligence (NDI)"
+description = "Paperless-ngx parser that OCRs scanned PDFs and reads Word, Excel, PowerPoint, HTML and email into searchable text (Nace Document Intelligence)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Nace AI", email = "hello@nace.ai" }]
 requires-python = ">=3.11"
-keywords = ["paperless-ngx", "paperless", "ocr", "parser", "nace", "ndi"]
+keywords = ["paperless-ngx", "paperless", "ocr", "scanned-pdf", "document-management", "parser-plugin", "office-documents", "email", "full-text-search", "nace", "ndi"]
 dependencies = ["nace-sdk>=0.12.0,<1.0.0", "fpdf2>=2.8"]
 
 [project.entry-points."paperless_ngx.parsers"]
